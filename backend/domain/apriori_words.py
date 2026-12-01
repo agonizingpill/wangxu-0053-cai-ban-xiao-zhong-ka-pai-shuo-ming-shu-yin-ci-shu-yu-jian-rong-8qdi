@@ -25,6 +25,10 @@ def rules(passages, focal):
         level=tested
         frequency.update(tested)
     antecedent=frequency.get(frozenset([focal]))
+    if not antecedent:
+        # The obsolete term is absent from (or too rare in) the evidence sample:
+        # there is no focal association rule to select.
+        return []
     output=[]
     for item,count in frequency.items():
         if focal in item and len(item)>1 and count/antecedent>=.50:

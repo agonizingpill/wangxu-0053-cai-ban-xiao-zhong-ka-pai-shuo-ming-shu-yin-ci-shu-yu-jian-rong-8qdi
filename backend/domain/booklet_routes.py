@@ -25,6 +25,15 @@ def paragraph(code:book.Code,data:paragraph_index.ParagraphInput,_user=Depends(a
         return paragraph_index.add(conn,code,data)
 
 
+@router.delete("/editions/{code}/paragraphs/{ref}",status_code=200)
+@router.post("/editions/{code}/paragraphs/{ref}/retract",status_code=200)
+@router.post("/editions/{code}/paragraphs/{ref}/withdraw",status_code=200)
+def paragraph_withdraw(code:book.Code,ref:book.Code,_user=Depends(allow("admin"))):
+    """Withdraw a mis-recorded passage; referenced open cases are recomputed."""
+    with transaction() as conn:
+        return paragraph_index.remove(conn,code,ref)
+
+
 @router.get("/editions/{code}")
 def inspect(code:book.Code,_user=Depends(allow())):
     with transaction() as conn:

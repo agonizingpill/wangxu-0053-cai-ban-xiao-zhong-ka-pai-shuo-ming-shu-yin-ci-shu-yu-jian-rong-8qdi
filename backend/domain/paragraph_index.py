@@ -23,7 +23,31 @@ def add(conn,edition,data):
     ).fetchone()
     for word in keys:
         conn.execute("INSERT INTO paragraph_words(edition,paragraph,word) VALUES (%s,%s,%s)",(edition,data.ref,word))
+    # Supplementing a (possibly corrected) passage changes the old-draft sample,
+    # so every open case referencing this edition must invalidate and recompute.
+    from domain import recompute
+    recompute.on_paragraphs_changed(conn,edition)
     return row
+
+
+def remove(conn,edition,ref):
+    """Withdraw a recorded passage; its word links are removed with it."""
+    book.edition(conn,edition)
+    row=conn.execute(
+        "SELECT edition,ref,printed_page FROM rule_paragraphs WHERE edition=%s AND ref=%s FOR UPDATE",
+        (edition,ref),
+    ).fetchone()
+    if row is None:
+        raise DomainError(404,"Passage is not indexed in this edition")
+    conn.execute("DELETE FROM paragraph_words WHERE edition=%s AND paragraph=%s",(edition,ref))
+    conn.execute("DELETE FROM rule_paragraphs WHERE edition=%s AND ref=%s",(edition,ref))
+    # The trigger fires for every withdrawal, including passages that never
+    # contain the obsolete term: basket counts and support thresholds move and
+    # co-occurrence selection must be judged again.
+    from domain import recompute
+    recalculations=recompute.on_paragraphs_changed(conn,edition)
+    return {"edition":edition,"ref":ref,"printed_page":row["printed_page"],
+            "recalculations":recalculations}
 
 
 def transactions(conn,edition):

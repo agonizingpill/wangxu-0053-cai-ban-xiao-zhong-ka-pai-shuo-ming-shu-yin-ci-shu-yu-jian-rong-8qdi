@@ -44,4 +44,9 @@ def open_case(conn,data):
         "VALUES (%(code)s,%(run)s,%(evidence_edition)s,%(old_word)s,%(replacement)s) "
         "RETURNING *",data.model_dump(),
     ).fetchone()
-    return {"case":row,"job":enqueue(conn,"mine_word_associations",{"code":data.code})}
+    job=enqueue(conn,"mine_word_associations",{"code":data.code,"generation":1})
+    row=conn.execute(
+        "UPDATE insert_cases SET current_job_id=%s, clue_updated_at=now() "
+        "WHERE code=%s RETURNING *",(job["id"],data.code),
+    ).fetchone()
+    return {"case":row,"job":job}
